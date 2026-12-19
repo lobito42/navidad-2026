@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Lotería de Navidad 2026</title>
+<style>
+  :root { --bg:#0F1A3C; --panel:#18264F; --line:#2C3C6E; --gold:#E3BC62; --text:#FFFFFF; --muted:#C5CCE0; --win:#7BE0A1; --no:#F2A7A7; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: Georgia, "Times New Roman", serif; line-height:1.45; }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 16px 40px; }
+  header { text-align:center; padding: 8px 0 4px; }
+  h1 { font-size: 30px; font-style: italic; font-weight: 400; color: var(--gold); margin: 0; }
+  .sub { color: var(--muted); font-size: 16px; margin-top: 4px; }
+  nav { display:flex; justify-content:center; gap:8px; margin: 14px 0 6px; }
+  nav a { color: var(--muted); text-decoration:none; border:1px solid var(--line); border-radius: 20px; padding: 8px 14px; font-size: 15px; min-width:48px; text-align:center; }
+  nav a[aria-current="true"] { color: var(--bg); background: var(--gold); border-color: var(--gold); }
+  section { background: var(--panel); border:1px solid var(--line); border-radius: 12px; padding: 18px; margin-top: 16px; }
+  h2 { font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); margin: 0 0 12px; font-weight: 400; }
+  .ticket { border-top:1px solid var(--line); padding: 14px 0; }
+  .ticket:first-of-type { border-top:0; padding-top:0; }
+  .ticket:last-child { padding-bottom:0; }
+  .num { font-size: 44px; letter-spacing: .08em; font-variant-numeric: tabular-nums; line-height:1.1; }
+  .meta { color: var(--muted); font-size: 15px; }
+  .result { font-size: 21px; margin-top: 8px; }
+  .result.win { color: var(--win); } .result.no { color: var(--no); } .result.wait { color: var(--gold); }
+  .hint { color: var(--muted); font-size: 15px; margin-top: 4px; }
+  .bar { height: 14px; background: var(--bg); border:1px solid var(--line); border-radius: 8px; overflow:hidden; margin: 10px 0 6px; }
+  .bar > div { height:100%; background: var(--gold); width:0; }
+  .big { font-size: 22px; }
+  table { width:100%; border-collapse: collapse; font-size: 16px; margin-top: 6px; }
+  th, td { text-align:left; padding: 9px 4px; border-top:1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 400; font-size: 14px; border-top:0; }
+  td.r, th.r { text-align:right; white-space:nowrap; }
+  .out { color: var(--muted); } .in { color: var(--win); }
+  .nums { font-variant-numeric: tabular-nums; letter-spacing:.04em; }
+  footer { color: var(--muted); font-size: 14px; margin-top: 20px; text-align:center; }
+  footer a, .hint a { color: var(--gold); }
+  .banner { background:#5A3D00; border:1px solid var(--gold); border-radius: 10px; padding: 10px 14px; margin-top: 14px; font-size: 15px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Lotería de Navidad 2026</h1>
+    <div class="sub" id="sub"></div>
+  </header>
+  <nav id="langs" aria-label="Sprache / Language / Idioma"></nav>
+  <div id="banner"></div>
+  <section><h2 id="h-tickets"></h2><div id="tickets"></div></section>
+  <section><h2 id="h-progress"></h2><div id="progress"></div></section>
+  <section><h2 id="h-prizes"></h2><div id="prizes"></div></section>
+  <footer id="footer"></footer>
+</main>
+<script>
+(function () {
+  "use strict";
+  // ---- Die Lose -------------------------------------------------------------
+  var TICKETS = [
+    { n: 91287, serie: 154, frac: 2 },
+    { n: 37483, serie: 139, frac: 4 },
+    { n: 30249, serie: 166, frac: 10 },
+    { n: 16831, serie: 125, frac: 5 }
+  ];
+  var API = "https://api-loteria.pabloclementeperez.com/output/";
+  var OFFICIAL = "https://www.loteriasyapuestas.es/es/resultados/loteria-nacional/comprobar";
+  var DRAW = new Date("2026-12-22T09:00:00+01:00");
+  var TOTAL_BALLS = 1807, PEDREA = 1794;
+  // Preise pro Los (Décimo, 20 €) in Euro
+  var PRIZES = [
+    { key: "gordo", count: 1, eur: 400000, idx: [1] },
+    { key: "p2", count: 1, eur: 125000, idx: [2] },
+    { key: "p3", count: 1, eur: 50000, idx: [3] },
+    { key: "p4", count: 2, eur: 20000, idx: [4, 5] },
+    { key: "p5", count: 8, eur: 6000, idx: [6, 7, 8, 9, 10, 11, 12, 13] }
+  ];
+
+  var T = {
+    de: { sub: "Ziehung: Dienstag, 22. Dezember 2026, 9:00 Uhr · Teatro Real, Madrid",
+      tickets: "Dein Los", ticketsAll: "Die Lose", progress: "Stand der Ziehung", prizes: "Die großen Preise",
+      serie: "Serie", frac: "Fracción",
+      notStarted: "Die Ziehung hat noch nicht begonnen.", startsIn: "Beginn in",
+      days: "Tagen", hours: "Std.", minutes: "Min.",
+      live: "Die Ziehung läuft", finished: "Die Ziehung ist beendet", asOf: "Stand",
+      won: "Gewonnen", perTicket: "für dieses Los", provisional: "Zwischenstand – es kann noch mehr dazukommen.",
+      nothingYet: "Noch kein Gewinn – die Ziehung läuft.", nothing: "Leider kein Gewinn.", open: "Noch offen",
+      drawn: "gezogen", of: "von", balls: "Gewinnkugeln", approx: "ca.",
+      prize: "Preis", each: "pro Los", status: "Status", inDrum: "noch im Lostopf", gone: "gezogen",
+      gordo: "El Gordo (1. Preis)", p2: "2. Preis", p3: "3. Preis", p4: "4. Preise", p5: "5. Preise", pedrea: "Pedrea (kleine Gewinne)",
+      left: "noch im Topf", allGone: "alle gezogen",
+      test: "Testmodus: Es werden die Zahlen der Ziehung vom letzten Jahr (2025) verwendet.",
+      error: "Die Ergebnisse konnten gerade nicht geladen werden. Bitte später noch einmal versuchen oder offiziell prüfen:",
+      officialLink: "Offizielle Prüfseite von Loterías y Apuestas del Estado",
+      foot: "Angaben ohne Gewähr, inoffizielle Datenquelle. Maßgeblich ist die offizielle Liste. Ausgezahlt wird nur gegen das Original-Los.",
+      reload: "Diese Seite aktualisiert sich jede Minute von selbst." },
+    en: { sub: "Draw: Tuesday, 22 December 2026, 9:00 am (CET) · Teatro Real, Madrid",
+      tickets: "Your ticket", ticketsAll: "The tickets", progress: "Draw progress", prizes: "The big prizes",
+      serie: "Series", frac: "Fraction",
+      notStarted: "The draw has not started yet.", startsIn: "Starts in",
+      days: "days", hours: "h", minutes: "min",
+      live: "The draw is in progress", finished: "The draw is over", asOf: "As of",
+      won: "Won", perTicket: "for this ticket", provisional: "Interim result – more may be added.",
+      nothingYet: "No prize yet – the draw is still running.", nothing: "Sorry, no prize.", open: "Still open",
+      drawn: "drawn", of: "of", balls: "prize balls", approx: "approx.",
+      prize: "Prize", each: "per ticket", status: "Status", inDrum: "still in the drum", gone: "drawn",
+      gordo: "El Gordo (1st prize)", p2: "2nd prize", p3: "3rd prize", p4: "4th prizes", p5: "5th prizes", pedrea: "Pedrea (small prizes)",
+      left: "still in the drum", allGone: "all drawn",
+      test: "Test mode: using last year's draw (2025).",
+      error: "The results could not be loaded right now. Please try again later or check officially:",
+      officialLink: "Official checker by Loterías y Apuestas del Estado",
+      foot: "No guarantee, unofficial data source. Only the official list counts. Prizes are paid only against the original ticket.",
+      reload: "This page refreshes itself every minute." },
+    es: { sub: "Sorteo: martes, 22 de diciembre de 2026, 9:00 h · Teatro Real, Madrid",
+      tickets: "Tu décimo", ticketsAll: "Los décimos", progress: "Estado del sorteo", prizes: "Los grandes premios",
+      serie: "Serie", frac: "Fracción",
+      notStarted: "El sorteo aún no ha comenzado.", startsIn: "Empieza en",
+      days: "días", hours: "h", minutes: "min",
+      live: "El sorteo está en curso", finished: "El sorteo ha terminado", asOf: "Actualizado",
+      won: "Premio", perTicket: "para este décimo", provisional: "Resultado provisional: puede aumentar.",
+      nothingYet: "Sin premio por ahora: el sorteo sigue.", nothing: "Lo sentimos, sin premio.", open: "Pendiente",
+      drawn: "extraídas", of: "de", balls: "bolas de premio", approx: "aprox.",
+      prize: "Premio", each: "por décimo", status: "Estado", inDrum: "aún en el bombo", gone: "ha salido",
+      gordo: "El Gordo (1.er premio)", p2: "2.º premio", p3: "3.er premio", p4: "Cuartos premios", p5: "Quintos premios", pedrea: "Pedrea",
+      left: "aún en el bombo", allGone: "todos han salido",
+      test: "Modo de prueba: se usan los números del sorteo del año pasado (2025).",
+      error: "No se han podido cargar los resultados. Inténtalo más tarde o comprueba en la web oficial:",
+      officialLink: "Comprobador oficial de Loterías y Apuestas del Estado",
+      foot: "Sin garantía, fuente de datos no oficial. Solo es válida la lista oficial. Los premios se pagan únicamente con el décimo original.",
+      reload: "Esta página se actualiza sola cada minuto." }
+  };
+
+  var q = new URLSearchParams(location.search);
+  var lang = q.get("lang") || (navigator.language || "de").slice(0, 2);
+  if (!T[lang]) lang = "en";
+  var t = T[lang];
+  var test = q.get("test") === "1";
+  var api = API;
+  var ov = q.get("api");
+  if (ov && /^\.\/[\w\-\/]*$/.test(ov)) api = ov; // nur für lokale Tests
+  var tickets = TICKETS, single = false;
+  document.documentElement.lang = lang;
+  var loc = lang === "de" ? "de-DE" : lang === "es" ? "es-ES" : "en-GB";
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function eur(v) { return new Intl.NumberFormat(loc, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(v); }
+  function pad(n) { return String(n).padStart(5, "0"); }
+
+  // Kopf, Sprachen
+  $("sub").textContent = t.sub;
+  $("h-tickets").textContent = single ? t.tickets : t.ticketsAll;
+  $("h-progress").textContent = t.progress;
+  $("h-prizes").textContent = t.prizes;
+  ["de", "en", "es"].forEach(function (l) {
+    var p = new URLSearchParams(location.search); p.set("lang", l);
+    var a = el("a", null, l.toUpperCase()); a.href = "?" + p.toString();
+    a.setAttribute("aria-current", l === lang ? "true" : "false"); $("langs").appendChild(a);
+  });
+  if (test) $("banner").appendChild(el("div", "banner", t.test));
+  var f = $("footer");
+  f.appendChild(el("div", null, t.foot));
+  var fa = el("a", null, t.officialLink); fa.href = OFFICIAL; fa.rel = "noopener";
+  var fd = el("div"); fd.style.marginTop = "8px"; fd.appendChild(fa); f.appendChild(fd);
+
+  function get(name) {
+    return fetch(api + name + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error(name + " " + r.status); return r.json();
+    });
+  }
+
+  function majors(res) {
+    var m = {};
+    for (var i = 1; i <= 13; i++) { var v = Number(res["numero" + i]); m[i] = v > 0 ? v : null; }
+    return m;
+  }
+
+  // Schätzt, wie viele Pedrea-Kugeln schon gezogen sind (abgeleitete Preise werden herausgerechnet).
+  function countPedrea(list, m) {
+    var big = {}; for (var i = 1; i <= 13; i++) if (m[i] != null) big[m[i]] = true;
+    var top3 = [m[1], m[2], m[3]], cent = [m[1], m[2], m[3], m[4], m[5]], aprox = [20000, 12500, 9600];
+    var c = 0;
+    Object.keys(list).forEach(function (k) {
+      if (!/^\d+$/.test(k)) return;
+      var n = Number(k), rem = Number(list[k]) || 0;
+      if (big[n]) return;
+      if (m[1] != null && n % 10 === m[1] % 10) rem -= 200;
+      top3.forEach(function (x, j) {
+        if (x == null) return;
+        if (n % 100 === x % 100) rem -= 1000;
+        if (Math.abs(n - x) === 1) rem -= aprox[j];
+      });
+      cent.forEach(function (x) { if (x != null && Math.floor(n / 100) === Math.floor(x / 100)) rem -= 1000; });
+      if (rem >= 1000) c++;
+    });
+    return Math.max(0, Math.min(PEDREA, c));
+  }
+
+  function prizeName(n, m) {
+    for (var p = 0; p < PRIZES.length; p++)
+      for (var j = 0; j < PRIZES[p].idx.length; j++)
+        if (m[PRIZES[p].idx[j]] === n) return t[PRIZES[p].key];
+    return null;
+  }
+
+  function renderTickets(state, list, m) {
+    var box = $("tickets"); box.textContent = "";
+    tickets.forEach(function (tk) {
+      var d = el("div", "ticket");
+      d.appendChild(el("div", "num", pad(tk.n)));
+      d.appendChild(el("div", "meta", t.serie + " " + tk.serie + " · " + t.frac + " " + tk.frac));
+      var r;
+      if (state === "before") r = el("div", "result wait", t.open);
+      else {
+        var win = list ? (Number(list[String(tk.n)]) || 0) / 10 : 0;
+        if (win > 0) {
+          r = el("div", "result win", t.won + ": " + eur(win) + " " + t.perTicket);
+          d.appendChild(r);
+          var pn = prizeName(tk.n, m); if (pn) d.appendChild(el("div", "hint", pn));
+          if (state === "live") d.appendChild(el("div", "hint", t.provisional));
+          box.appendChild(d); return;
+        }
+        r = state === "live" ? el("div", "result wait", t.nothingYet) : el("div", "result no", t.nothing);
+      }
+      d.appendChild(r); box.appendChild(d);
+    });
+  }
+
+  function renderProgress(state, drawn, approx, stamp) {
+    var box = $("progress"); box.textContent = "";
+    if (state === "before") {
+      box.appendChild(el("div", "big", t.notStarted));
+      var ms = DRAW - Date.now();
+      if (ms > 0) {
+        var mins = Math.floor(ms / 60000), dd = Math.floor(mins / 1440), hh = Math.floor((mins % 1440) / 60), mm = mins % 60;
+        box.appendChild(el("div", "hint", t.startsIn + " " + (dd ? dd + " " + t.days + " " : "") + hh + " " + t.hours + " " + mm + " " + t.minutes));
+      }
+      var b0 = el("div", "bar"); b0.appendChild(el("div")); box.appendChild(b0);
+      box.appendChild(el("div", "hint", "0 " + t.of + " " + TOTAL_BALLS.toLocaleString(loc) + " " + t.balls + " " + t.drawn));
+      return;
+    }
+    box.appendChild(el("div", "big", state === "live" ? t.live : t.finished));
+    var bar = el("div", "bar"), fill = el("div"); fill.style.width = Math.round(drawn / TOTAL_BALLS * 100) + "%"; bar.appendChild(fill); box.appendChild(bar);
+    box.appendChild(el("div", null, (approx ? t.approx + " " : "") + drawn.toLocaleString(loc) + " " + t.of + " " + TOTAL_BALLS.toLocaleString(loc) + " " + t.balls + " " + t.drawn + " (" + Math.round(drawn / TOTAL_BALLS * 100) + " %)"));
+    if (stamp) box.appendChild(el("div", "hint", t.asOf + ": " + stamp.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" }) + (state === "live" ? " · " + t.reload : "")));
+  }
+
+  function renderPrizes(state, m, pedreaDrawn, approx) {
+    var box = $("prizes"); box.textContent = "";
+    var tb = el("table"), hr = el("tr");
+    hr.appendChild(el("th", null, t.prize)); hr.appendChild(el("th", "r", t.each)); hr.appendChild(el("th", null, t.status)); tb.appendChild(hr);
+    PRIZES.forEach(function (p) {
+      var tr = el("tr");
+      tr.appendChild(el("td", null, (p.count > 1 ? p.count + " × " : "") + t[p.key]));
+      tr.appendChild(el("td", "r", eur(p.eur)));
+      var got = p.idx.map(function (i) { return m ? m[i] : null; }).filter(function (v) { return v != null; });
+      var left = p.count - got.length, td = el("td");
+      if (got.length) td.appendChild(el("div", "out nums", t.gone + ": " + got.map(pad).join(", ")));
+      if (state !== "final" && left > 0) td.appendChild(el("div", "in", (p.count > 1 ? left + " " : "") + t.inDrum));
+      tr.appendChild(td); tb.appendChild(tr);
+    });
+    var tr = el("tr");
+    tr.appendChild(el("td", null, PEDREA.toLocaleString(loc) + " × " + t.pedrea));
+    tr.appendChild(el("td", "r", eur(100)));
+    var td = el("td"), left = PEDREA - pedreaDrawn;
+    if (state === "final") td.appendChild(el("div", "out", t.allGone));
+    else {
+      if (pedreaDrawn > 0) td.appendChild(el("div", "out", (approx ? t.approx + " " : "") + pedreaDrawn.toLocaleString(loc) + " " + t.gone));
+      td.appendChild(el("div", "in", (approx && pedreaDrawn > 0 ? t.approx + " " : "") + left.toLocaleString(loc) + " " + t.left));
+    }
+    tr.appendChild(td); tb.appendChild(tr); box.appendChild(tb);
+  }
+
+  function showError() {
+    var b = $("banner"); b.textContent = "";
+    var d = el("div", "banner", t.error + " "); var a = el("a", null, t.officialLink); a.href = OFFICIAL; a.style.color = "#E3BC62"; d.appendChild(a); b.appendChild(d);
+  }
+
+  function before() { renderTickets("before"); renderProgress("before"); renderPrizes("before", null, 0, false); }
+
+  function load() {
+    var st = test ? Promise.resolve({ status: 4 }) : get("LoteriaNavidadCurrentStatus.json");
+    st.then(function (cur) {
+      var s = Number(cur.status) || 0;
+      if (s < 1) { before(); return; }
+      return Promise.all([get("LoteriaNavidadResumen.json"), get("LoteriaNavidad.json")]).then(function (a) {
+        var res = a[0], list = a[1];
+        var stamp = res.timestamp ? new Date(res.timestamp * 1000) : null;
+        // Schutz: Solange noch die Daten des Vorjahres ausgeliefert werden, nichts anzeigen.
+        if (!test && (!stamp || stamp < DRAW)) { before(); return; }
+        var state = s >= 2 ? "final" : "live";
+        var m = majors(res), big = 0; for (var i = 1; i <= 13; i++) if (m[i] != null) big++;
+        var ped = state === "final" ? PEDREA : countPedrea(list, m);
+        var drawn = state === "final" ? TOTAL_BALLS : big + ped;
+        renderTickets(state, list, m);
+        renderProgress(state, drawn, state === "live", stamp);
+        renderPrizes(state, m, ped, state === "live");
+        if (!test) $("banner").textContent = "";
+      });
+    }).catch(function () { before(); showError(); });
+  }
+
+  before();
+  load();
+  setInterval(function () { if (document.visibilityState === "visible" && !test) load(); }, 60000);
+})();
+</script>
+</body>
+</html>
